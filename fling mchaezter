@@ -1,0 +1,346 @@
+--// 🌀 Mchaezter OP Grab + Sit + Fast Teleport + Reset + Teleport to Player + Teleport Everyone + No Kill + Hitbox
+
+--// Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local GrabEvent = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Grab")
+
+--// Main GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "Mchaezter_OP_Grab"
+gui.ResetOnSpawn = false
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+------------------------------------------------------------
+--// Grab + Sit + Reset Buttons
+------------------------------------------------------------
+local function createButton(name, posY, text)
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.new(0, 140, 0, 50)
+	button.Position = UDim2.new(0.9, -70, posY, -25)
+	button.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	button.Font = Enum.Font.SourceSansBold
+	button.TextSize = 20
+	button.Text = text
+	button.Name = name
+	button.Parent = gui
+	return button
+end
+
+local grabButton = createButton("GrabButton", 0.2, "Mchaezter Grab")
+local sitButton = createButton("SitButton", 0.3, "SIT")
+local resetButton = createButton("ResetButton", 0.4, "Reset (in carry)")
+
+sitButton.MouseButton1Click:Connect(function()
+	local char = LocalPlayer.Character
+	if char and char:FindFirstChild("Humanoid") then
+		char.Humanoid.Sit = not char.Humanoid.Sit
+	end
+end)
+
+resetButton.MouseButton1Click:Connect(function()
+	local char = LocalPlayer.Character
+	if char then
+		char:BreakJoints()
+	end
+end)
+
+------------------------------------------------------------
+--// Grab Function
+------------------------------------------------------------
+local function getNearestPlayer()
+	local char = LocalPlayer.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local nearest, shortest = nil, math.huge
+	for _, player in pairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character then
+			local targetRoot = player.Character:FindFirstChild("HumanoidRootPart")
+			if targetRoot then
+				local dist = (root.Position - targetRoot.Position).Magnitude
+				if dist < shortest and dist < 10 then
+					shortest, nearest = dist, player
+				end
+			end
+		end
+	end
+	return nearest
+end
+
+local function grabPlayer()
+	local target = getNearestPlayer()
+	if target and target.Character then
+		local head = target.Character:FindFirstChild("Head")
+		if head then
+			GrabEvent:FireServer(head, "Grab", head.Position, head.CFrame)
+		end
+	end
+end
+
+grabButton.MouseButton1Click:Connect(grabPlayer)
+
+------------------------------------------------------------
+--// Fast Teleport (No Fling) with Return Position
+------------------------------------------------------------
+local teleportPos = Vector3.new(-648, 63, 487)
+local teleportEnabled = false
+local originalCFrame
+
+local function fastTeleport()
+	local lp = LocalPlayer
+	while teleportEnabled do
+		RunService.Heartbeat:Wait()
+		local char = lp.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			for _, other in pairs(Players:GetPlayers()) do
+				if other ~= lp and other.Character and other.Character:FindFirstChild("HumanoidRootPart") then
+					if (hrp.Position - other.Character.HumanoidRootPart.Position).Magnitude < 4 then
+						local oldCFrame = hrp.CFrame
+						hrp.CFrame = CFrame.new(teleportPos)
+						task.wait(0.05)
+						hrp.CFrame = oldCFrame
+					end
+				end
+			end
+		end
+	end
+end
+
+------------------------------------------------------------
+--// Central ON/OFF Toggle (controls Grab + Teleport)
+------------------------------------------------------------
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 240, 0, 220)
+frame.Position = UDim2.new(0.5, -120, 0.5, -110)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.BackgroundTransparency = 0.25
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Text = "🌀 Mchaezter OP Grab"
+title.Font = Enum.Font.GothamBold
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1, 0, 0.25, 0)
+title.Parent = frame
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(0.8, 0, 0.25, 0)
+toggle.Position = UDim2.new(0.1, 0, 0.3, 0)
+toggle.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+toggle.Text = "OFF"
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextScaled = true
+toggle.Parent = frame
+
+local enabled = false
+
+toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	teleportEnabled = enabled
+
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+	if enabled then
+		if hrp then
+			originalCFrame = hrp.CFrame
+		end
+		toggle.Text = "ON"
+		toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+		task.spawn(fastTeleport)
+	else
+		toggle.Text = "OFF"
+		toggle.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+		teleportEnabled = false
+
+		if hrp and originalCFrame then
+			hrp.CFrame = originalCFrame
+		end
+	end
+end)
+
+------------------------------------------------------------
+--// Teleport To Player
+------------------------------------------------------------
+local nameBox = Instance.new("TextBox")
+nameBox.Size = UDim2.new(0.8, 0, 0.1, 0)
+nameBox.Position = UDim2.new(0.1, 0, 0.55, 0)
+nameBox.PlaceholderText = "Enter Player Name..."
+nameBox.Text = ""
+nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+nameBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+nameBox.Font = Enum.Font.Gotham
+nameBox.TextScaled = true
+nameBox.Parent = frame
+
+local tpButton = Instance.new("TextButton")
+tpButton.Size = UDim2.new(0.8, 0, 0.1, 0)
+tpButton.Position = UDim2.new(0.1, 0, 0.66, 0)
+tpButton.BackgroundColor3 = Color3.fromRGB(0, 120, 255)
+tpButton.Text = "Teleport to Player"
+tpButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpButton.Font = Enum.Font.GothamBold
+tpButton.TextScaled = true
+tpButton.Parent = frame
+
+local function teleportToPlayer(targetName)
+	targetName = string.lower(targetName)
+	if targetName == "" then return end
+
+	local localChar = LocalPlayer.Character
+	local hrp = localChar and localChar:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if string.find(string.lower(player.Name), targetName) then
+			local targetChar = player.Character
+			local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+			if targetHRP then
+				localChar:MoveTo(targetHRP.Position + Vector3.new(0, 3, 0))
+				task.wait(0.05)
+				hrp.CFrame = targetHRP.CFrame + Vector3.new(0, 3, 0)
+			end
+			break
+		end
+	end
+end
+
+tpButton.MouseButton1Click:Connect(function()
+	teleportToPlayer(nameBox.Text)
+end)
+
+------------------------------------------------------------
+--// Teleport to Everyone
+------------------------------------------------------------
+local teleportEveryone = false
+
+local tpEveryoneButton = Instance.new("TextButton")
+tpEveryoneButton.Size = UDim2.new(0.8, 0, 0.1, 0)
+tpEveryoneButton.Position = UDim2.new(0.1, 0, 0.77, 0)
+tpEveryoneButton.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+tpEveryoneButton.Text = "Teleport to Everyone"
+tpEveryoneButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpEveryoneButton.Font = Enum.Font.GothamBold
+tpEveryoneButton.TextScaled = true
+tpEveryoneButton.Parent = frame
+
+local stopButton = Instance.new("TextButton")
+stopButton.Size = UDim2.new(0.8, 0, 0.1, 0)
+stopButton.Position = UDim2.new(0.1, 0, 0.88, 0)
+stopButton.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+stopButton.Text = "STOP Teleporting to Everyone"
+stopButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopButton.Font = Enum.Font.GothamBold
+stopButton.TextScaled = true
+stopButton.Parent = frame
+
+tpEveryoneButton.MouseButton1Click:Connect(function()
+	teleportEveryone = true
+end)
+
+stopButton.MouseButton1Click:Connect(function()
+	teleportEveryone = false
+end)
+
+task.spawn(function()
+	while true do
+		if teleportEveryone then
+			local localChar = LocalPlayer.Character
+			local hrp = localChar and localChar:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				for _, player in pairs(Players:GetPlayers()) do
+					if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+						hrp.CFrame = player.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+						task.wait(0.1)
+					end
+				end
+			end
+		end
+		task.wait(0.05)
+	end
+end)
+
+------------------------------------------------------------
+--// Auto Grab Loop
+------------------------------------------------------------
+task.spawn(function()
+	while true do
+		if enabled then
+			grabPlayer()
+		end
+		task.wait(0.001)
+	end
+end)
+
+------------------------------------------------------------
+--// 🧱 Can't Die on Kill Bricks (but can reset)
+------------------------------------------------------------
+local function protectFromKillBricks()
+	local function onCharacterAdded(char)
+		local hum = char:WaitForChild("Humanoid", 5)
+		if not hum then return end
+
+		hum.HealthChanged:Connect(function(health)
+			if health <= 0 then
+				local cause = hum:FindFirstChild("creator")
+				if not cause then
+					hum.Health = hum.MaxHealth
+				end
+			end
+		end)
+	end
+
+	LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
+	if LocalPlayer.Character then
+		onCharacterAdded(LocalPlayer.Character)
+	end
+end
+protectFromKillBricks()
+
+------------------------------------------------------------
+--// 👻 Invisible Hitbox (Size = 5)
+------------------------------------------------------------
+local function createInvisibleHitbox()
+	local function applyHitbox(char)
+		local hrp = char:WaitForChild("HumanoidRootPart", 5)
+		if not hrp then return end
+
+		for _, p in ipairs(char:GetChildren()) do
+			if p.Name == "InvisibleHitbox" then
+				p:Destroy()
+			end
+		end
+
+		local hitbox = Instance.new("Part")
+		hitbox.Name = "InvisibleHitbox"
+		hitbox.Size = Vector3.new(5, 5, 5)
+		hitbox.Transparency = 1
+		hitbox.CanCollide = false
+		hitbox.Anchored = false
+		hitbox.Massless = true
+		hitbox.Parent = char
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hrp
+		weld.Part1 = hitbox
+		weld.Parent = hitbox
+	end
+
+	LocalPlayer.CharacterAdded:Connect(applyHitbox)
+	if LocalPlayer.Character then
+		applyHitbox(LocalPlayer.Character)
+	end
+end
+createInvisibleHitbox()
